@@ -326,7 +326,7 @@ def publish_images(plan, states, publish):
         refs[name] = ref
 
 
-def release(plan: dict, *, is_prerelease: bool) -> None:
+def release(plan: dict, *, is_prerelease: bool, spec, version) -> None:
     if required_env("GITHUB_REF") != "refs/heads/main":
         raise PipelineError("Docker project releases must run from main")
     tag = plan["release_tag"]
@@ -345,11 +345,13 @@ def release(plan: dict, *, is_prerelease: bool) -> None:
         raise PipelineError(
             "Published release is missing images; refusing to change it"
         )
-    publish_images(
-        plan, states, lambda name, ref, _refs: hook("publish", plan, name, ref)
-    )
+    def publish(name, ref, refs):
+        docker_build(spec["images"][name], version, refs, ref, publish=True)
+        command("docker", "push", ref, env=project_env())
+
+    publish_images(plan, states, publish)
     if not release_exists:
-        notes = hook("notes", plan, capture=True)
+        notes = source_notes(plan, spec)
         if not notes.strip():
             raise PipelineError("Project release notes must not be empty")
         with tempfile.TemporaryDirectory() as directory:
@@ -373,6 +375,158 @@ def release(plan: dict, *, is_prerelease: bool) -> None:
         output("promote_latest", "true")
 
 
+BUILD_SPEC = Path(".github/docker-project-build.json")
+BUILD_ARG = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")
+def build_path(value, *, directory=False):
+    if not isinstance(value, str) or not (
+        value == "." and directory
+        or re.fullmatch(r"[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*", value)
+    ):
+        raise PipelineError("Invalid build path")
+    path = Path(value)
+    if (
+        path.is_absolute()
+        or any(part in (".", "..") or part.casefold() == ".git" for part in path.parts)
+        or not path.resolve().is_relative_to(Path.cwd().resolve())
+        or not (path.is_dir() if directory else path.is_file())
+    ):
+        raise PipelineError(f"Missing or unsafe build path: {value}")
+    return value
+
+
+def string_value(value):
+    return (
+        isinstance(value, str)
+        and bool(value)
+        and not any(ch in value for ch in "\0\r\n")
+    )
+
+
+def read_build_spec(plan):
+    spec = json.loads(BUILD_SPEC.read_text())
+    if not isinstance(spec, dict) or set(spec) - {"images", "notes", "shellcheck", "version_forbidden_prefix", "verify_script"}:
+        raise PipelineError("Unexpected fields in the image build declaration")
+    if "version_forbidden_prefix" in spec:
+        raise PipelineError("version_forbidden_prefix is only used by authored releases")
+    if "verify_script" in spec:
+        script = build_path(spec["verify_script"])
+        if not script.endswith(".sh") or script not in plan["release_paths"]:
+            raise PipelineError("Declare a repository shell validation script in docker_project_release_paths")
+    images = spec.get("images")
+    names = [image["name"] for image in plan["images"]]
+    if not isinstance(images, dict) or set(images) != set(names):
+        raise PipelineError("Build declaration must match all published images")
+    preceding = set()
+    for name in names:
+        entry = images[name]
+        if not isinstance(entry, dict) or set(entry) - {
+            "dockerfile", "context", "args", "check", "smoke", "dockerfile_contains", "platform"
+        }:
+            raise PipelineError(f"Invalid build fields for {name}")
+        dockerfile = build_path(entry.get("dockerfile"))
+        if dockerfile not in plan["release_paths"]:
+            raise PipelineError(f"Declare {dockerfile} in docker_project_release_paths")
+        build_path(entry.get("context", "."), directory=True)
+        if "platform" in entry and entry["platform"] not in ("linux/amd64", "linux/arm64"):
+            raise PipelineError(f"Unsupported build platform for {name}")
+        args = entry.get("args", {})
+        if not isinstance(args, dict):
+            raise PipelineError(f"Invalid build arguments for {name}")
+        for arg, value in args.items():
+            if not BUILD_ARG.fullmatch(arg) or not (
+                string_value(value)
+                or isinstance(value, dict) and (
+                    value == {"version": True} and value["version"] is True
+                    or set(value) == {"image"}
+                    and isinstance(value["image"], str)
+                    and value["image"] in preceding
+                )
+            ):
+                raise PipelineError(f"Invalid build argument for {name}: {arg}")
+        if type(entry.get("check", False)) is not bool:
+            raise PipelineError(f"Invalid build check setting for {name}")
+        smoke = entry.get("smoke", [])
+        if not isinstance(smoke, list) or not all(
+            isinstance(argv, list) and argv and all(string_value(arg) for arg in argv)
+            for argv in smoke
+        ):
+            raise PipelineError(f"Invalid smoke command list for {name}")
+        needles = entry.get("dockerfile_contains", [])
+        if not isinstance(needles, list) or not all(string_value(s) for s in needles):
+            raise PipelineError(f"Invalid Dockerfile assertions for {name}")
+        preceding.add(name)
+    notes = spec.get("notes", {})
+    if not isinstance(notes, dict) or set(notes) - {"heading", "introduction", "labels"}:
+        raise PipelineError("Invalid release notes declaration")
+    if not all(string_value(notes[key]) for key in ("heading", "introduction") if key in notes):
+        raise PipelineError("Invalid release notes text")
+    labels = notes.get("labels", {})
+    if not isinstance(labels, dict) or set(labels) - set(names) or not all(
+        string_value(value) for value in labels.values()
+    ):
+        raise PipelineError("Invalid release image labels")
+    if type(spec.get("shellcheck", False)) is not bool:
+        raise PipelineError("Invalid ShellCheck setting")
+    return spec
+
+
+def docker_build(entry, version, refs, image_ref, *, publish=False):
+    args = []
+    if "platform" in entry:
+        args.extend(("--platform", entry["platform"]))
+    for name, value in entry.get("args", {}).items():
+        if isinstance(value, dict):
+            value = refs[value["image"]] if "image" in value else version
+        args.extend(("--build-arg", f"{name}={value}"))
+    args.extend(("--file", entry["dockerfile"], "--", entry.get("context", ".")))
+    env = project_env()
+    build = ("docker", "buildx", "build", "--builder", "default")
+    if not publish and entry.get("check", False):
+        command(*build, "--check", *args, env=env)
+    command(*build, "--load", "--tag", image_ref, *args, env=env)
+
+
+def source_quality(plan, version, spec):
+    if "verify_script" in spec:
+        command("bash", "--", spec["verify_script"], version, env=project_env())
+    if spec.get("shellcheck", False):
+        scripts = sorted(
+            str(path)
+            for directory in ("scripts", "tests", ".github/scripts")
+            for path in Path(directory).glob("*.sh")
+        )
+        if scripts:
+            command("shellcheck", "--", *scripts, env=project_env())
+    refs = {}
+    for image in plan["images"]:
+        name = image["name"]
+        entry = spec["images"][name]
+        if entry.get("dockerfile_contains"):
+            content = Path(entry["dockerfile"]).read_text()
+            if any(needle not in content for needle in entry["dockerfile_contains"]):
+                raise PipelineError(f"Dockerfile requirements are missing for {name}")
+        image_ref = f"repo-template-{name}:pr"
+        docker_build(entry, version, refs, image_ref)
+        for program, *args in entry.get("smoke", []):
+            platform = (("--platform", entry["platform"]) if "platform" in entry else ())
+            command("docker", "run", "--rm", *platform, "--entrypoint", program, "--",
+                    image_ref, *args, env=project_env())
+        refs[name] = image_ref
+
+
+def source_notes(plan, spec):
+    notes = spec.get("notes", {})
+    group = [f"## {notes.get('heading', 'Docker images')}", ""]
+    if notes.get("introduction"):
+        group.extend((notes["introduction"], ""))
+    for image in plan["images"]:
+        name = image["name"]
+        label = notes.get("labels", {}).get(name, name)
+        group.append(f"- {label}: `{plan['image_repository']}:{image['tag']}`")
+    group.extend(("", f"Docker Hub: https://hub.docker.com/r/{plan['image_repository']}", ""))
+    return "\n".join(group)
+
+
 def main() -> None:
     if len(sys.argv) != 2 or sys.argv[1] not in {"quality", "release"}:
         raise PipelineError("Usage: docker-image-pipeline.py {quality|release}")
@@ -385,15 +539,30 @@ def main() -> None:
         if json.loads(Path(os.environ["RELEASE_PLAN_OUTPUT"]).read_text()) != recorded:
             raise PipelineError("Publication data differs from the numbered commit")
     plan = resolve_plan()
+    spec = read_build_spec(plan)
     if action == "quality":
-        hook("quality", plan)
+        if os.environ.get("RELEASE_PLAN_OUTPUT"):
+            # Use the same validated numbered checkout as the publication step.
+            numbering = release_controller()
+            recorded = numbering.checkout_plan(numbering.Git())
+            if json.loads(Path(os.environ["RELEASE_PLAN_OUTPUT"]).read_text()) != recorded:
+                raise PipelineError("Publication data differs from the numbered commit")
+            version = recorded["generated_version"]
+        else:
+            numbering = release_controller()
+            git = numbering.Git()
+            tree = git.text("rev-parse", "HEAD")
+            version = numbering.read_version(git, tree, numbering.policy_at(git, tree))
+        source_quality(plan, version, spec)
     else:
-        release(plan, is_prerelease=recorded["publication"]["is_prerelease"])
+        release(plan, is_prerelease=recorded["publication"]["is_prerelease"],
+                spec=spec, version=recorded["generated_version"])
+
 
 
 if __name__ == "__main__":
     try:
         main()
-    except PipelineError as exc:
+    except (PipelineError, OSError, ValueError) as exc:
         print(f"::error::{exc}", file=sys.stderr)
         raise SystemExit(1) from exc

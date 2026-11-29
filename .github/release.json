@@ -18,7 +18,8 @@
       "revision",
       "Dockerfile",
       ".github/release.json",
-      ".github/scripts/docker-image-project.sh"
+      "scripts/verify-image-inputs.sh",
+      ".github/docker-project-build.json"
     ],
     "latest_image": "extended",
     "images": [
