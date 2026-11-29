@@ -131,7 +131,7 @@ printf "x.y.z\n" > version
 
 採番は [.github/release.json](.github/release.json) の `upstream-revision` scheme に従います。ラベルの分類で上流 n8n version を通常の SemVer patch/minor/major として進めません。同じ上流 version の修正では `version` と `revision` を手動で増やさず、Actions が次の `rN` を採番します。新しい上流の初回タグは `x.y.z`（`-r0` なし）、再公開は `x.y.z-r1` 以降です。既存の Git タグ・GitHub Release・Docker Hub タグと衝突すれば、未使用の revision まで進めます。既存 `2.42.4` は再使用しません。
 
-公式イメージと Task Runner は revision なしの上流 version を使い、Docker イメージ・Git タグ・GitHub Release 名は同じ `<version>[-rN]` になります。採番commitとタグを先に確定してから、[project hook](.github/scripts/docker-image-project.sh) で build・smoke・公開・Release 本文の生成を行います。Docker品質CIはread-onlyで公開secretを使いません。
+公式イメージと Task Runner は revision なしの上流 version を使い、Docker イメージ・Git タグ・GitHub Release 名は同じ `<version>[-rN]` になります。採番commitとタグを先に確定してから、[イメージ宣言](.github/docker-project-build.json) に従って repo-template 共通処理が build・smoke・公開・Release 本文の生成を行います。N8NとAlpineのバージョン整合だけを[製品用の検査](scripts/verify-image-inputs.sh)で確認します。Docker品質CIはread-onlyで公開secretを使いません。
 
 n8n 固有の処理は `Dockerfile` とこの hook（`quality`・`publish`・`notes`）に集約し、採番・公開管理・復旧・latest 昇格は共通パイプラインが担います。
 
