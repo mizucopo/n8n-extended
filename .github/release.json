@@ -13,7 +13,6 @@
   "publication": {
     "release_tag": "{version}{revision_suffix}",
     "github_release": true,
-
     "release_paths": [
       "version",
       "revision",
