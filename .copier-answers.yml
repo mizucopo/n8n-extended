@@ -1,8 +1,30 @@
-_commit: a728f53
+_commit: 78416da
 _src_path: git@github.com:mizucopo/repo-template.git
 author_email: mizu.copo@gmail.com
 author_name: みず
+docker_build_context_rules: []
 docker_image_name: n8n-extended
+docker_project_build:
+    images:
+        extended:
+            args:
+                N8N_VERSION:
+                    version: true
+            check: true
+            dockerfile: Dockerfile
+            platform: linux/amd64
+            smoke:
+            -   - sh
+                - -eu
+                - -c
+                - docker --version && ffmpeg -version && n8n --version
+    notes:
+        heading: Docker Image
+        introduction: この GitHub Release に対応する Extended Image です。
+        labels:
+            extended: Extended Image
+    shellcheck: true
+    verify_script: scripts/verify-image-inputs.sh
 docker_project_filter_release_push: false
 docker_project_initial_revision_zero: false
 docker_project_login_username: mizucopo
@@ -10,11 +32,13 @@ docker_project_release_layout: single
 docker_project_release_paths:
 - Dockerfile
 - .github/release.json
-- .github/scripts/docker-image-project.sh
+- scripts/verify-image-inputs.sh
 docker_project_revision_path: revision
 docker_project_version_scheme: upstream-revision
 docker_registry: mizucopo
+docker_release_classification_job: check
 docker_release_tag_prefix: ''
+docker_skip_classify: false
 project_description: n8nにDocker CLIとffmpegを追加した拡張Dockerイメージ
 project_name: n8n-extended
 project_version: 2.42.4
@@ -22,6 +46,7 @@ repo_template_policy_ruleset_source: false
 use_aws_ecr: false
 use_chrome_extension: false
 use_dependabot_docker: false
+use_dependabot_docker_compose: false
 use_dependabot_github_actions: true
 use_docker: true
 use_dockerhub_legacy_token: false

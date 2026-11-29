@@ -1,0 +1,31 @@
+{
+  "images": {
+    "extended": {
+      "args": {
+        "N8N_VERSION": {
+          "version": true
+        }
+      },
+      "check": true,
+      "dockerfile": "Dockerfile",
+      "platform": "linux/amd64",
+      "smoke": [
+        [
+          "sh",
+          "-eu",
+          "-c",
+          "docker --version \u0026\u0026 ffmpeg -version \u0026\u0026 n8n --version"
+        ]
+      ]
+    }
+  },
+  "notes": {
+    "heading": "Docker Image",
+    "introduction": "\u3053\u306e GitHub Release \u306b\u5bfe\u5fdc\u3059\u308b Extended Image \u3067\u3059\u3002",
+    "labels": {
+      "extended": "Extended Image"
+    }
+  },
+  "shellcheck": true,
+  "verify_script": "scripts/verify-image-inputs.sh"
+}
