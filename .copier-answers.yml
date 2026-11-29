@@ -1,9 +1,10 @@
-_commit: 756a1c6
+_commit: a728f53
 _src_path: git@github.com:mizucopo/repo-template.git
 author_email: mizu.copo@gmail.com
 author_name: みず
 docker_image_name: n8n-extended
 docker_project_filter_release_push: false
+docker_project_initial_revision_zero: false
 docker_project_login_username: mizucopo
 docker_project_release_layout: single
 docker_project_release_paths:
