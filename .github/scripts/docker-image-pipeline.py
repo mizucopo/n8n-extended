@@ -106,6 +106,10 @@ def declared_plan() -> dict:
             else None
         )
         publication = module.publication(policy, version, revision)
+    return publication_plan(publication)
+
+
+def publication_plan(publication):
     repositories = {image["repository"] for image in publication["images"]}
     if repositories != {repository()}:
         raise PipelineError("Image destination differs from the fixed declaration")
@@ -303,6 +307,25 @@ def report(lines: list[str]) -> None:
     print(message)
 
 
+def publish_images(plan, states, publish):
+    """Share immutable image ownership and ordering across both release paths."""
+    for image in plan["images"]:
+        if states[image["name"]]:
+            command("bash", str(OWNER), "verify", image["tag"])
+    if not all(states.values()):
+        docker_login()
+    refs = {}
+    for image in plan["images"]:
+        name, image_tag = image["name"], image["tag"]
+        ref = f"{plan['image_repository']}:{image_tag}"
+        if not states[name]:
+            command("bash", str(OWNER), "record", image_tag)
+            publish(name, ref, refs)
+            if not image_exists(plan, image_tag, verify=True):
+                raise PipelineError(f"Image was not published: {ref}")
+        refs[name] = ref
+
+
 def release(plan: dict, *, is_prerelease: bool) -> None:
     if required_env("GITHUB_REF") != "refs/heads/main":
         raise PipelineError("Docker project releases must run from main")
@@ -322,20 +345,9 @@ def release(plan: dict, *, is_prerelease: bool) -> None:
         raise PipelineError(
             "Published release is missing images; refusing to change it"
         )
-    for image in plan["images"]:
-        if states[image["name"]]:
-            command("bash", str(OWNER), "verify", image["tag"])
-    if not all(states.values()):
-        docker_login()
-    for image in plan["images"]:
-        if states[image["name"]]:
-            continue
-        image_tag = image["tag"]
-        image_ref = f"{plan['image_repository']}:{image_tag}"
-        command("bash", str(OWNER), "record", image_tag)
-        hook("publish", plan, image["name"], image_ref)
-        if not image_exists(plan, image_tag, verify=True):
-            raise PipelineError(f"Image was not published: {image_ref}")
+    publish_images(
+        plan, states, lambda name, ref, _refs: hook("publish", plan, name, ref)
+    )
     if not release_exists:
         notes = hook("notes", plan, capture=True)
         if not notes.strip():
