@@ -94,7 +94,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/docker-image-pipeline.py release
 
-      - name: Add release downloads
+      - name: Complete GitHub Release distribution
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_ID: ${{ steps.publish.outputs.release_id }}
