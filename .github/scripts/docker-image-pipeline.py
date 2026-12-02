@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from urllib import error, parse, request
+from urllib import parse
 
 HOOK = Path(".github/scripts/docker-image-project.sh")
 OWNER = Path(".github/scripts/manage-docker-image-owner.sh")
@@ -201,50 +201,29 @@ def hook(action: str, plan: dict, *args: str, capture: bool = False) -> str:
         return command("bash", str(HOOK), action, *args, capture=capture, env=env)
 
 
-def api_json(
-    url: str, token: str | None = None, payload: dict | None = None
-) -> tuple[int, object]:
-    headers = {"Accept": "application/json"}
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
-    data = None
-    if payload is not None:
-        headers["Content-Type"] = "application/json"
-        data = json.dumps(payload).encode()
-    req = request.Request(url, data=data, headers=headers)
+def github_read(path):
+    required_env("GH_TOKEN")
+    controller = release_controller()
     try:
-        with request.urlopen(req, timeout=30) as response:
-            status = response.status
-            body = response.read()
-    except error.HTTPError as exc:
-        try:
-            status = exc.code
-            body = exc.read()
-        finally:
-            exc.close()
-    except error.URLError as exc:
-        raise PipelineError(
-            f"Could not inspect remote state at {url}: {exc.reason}"
-        ) from exc
-    if status == 404:
-        return status, None
-    if status != 200:
-        raise PipelineError(f"Remote state lookup failed at {url}: HTTP {status}")
-    try:
-        return status, json.loads(body)
-    except (ValueError, UnicodeDecodeError) as exc:
-        raise PipelineError(
-            f"Remote state lookup returned invalid JSON at {url}"
-        ) from exc
+        return controller.GitHubAPI().read_json(path, missing=True)
+    except controller.PreparationError as exc:
+        raise PipelineError(str(exc)) from None
+
+
+def github_release(tag: str) -> dict | None:
+    release = github_read(f"/releases/tags/{parse.quote(tag, safe='')}")
+    if release is not None and (
+        release.get("tag_name") != tag
+        or type(release.get("id")) is not int
+        or release["id"] <= 0
+        or release.get("draft") is not False
+    ):
+        raise PipelineError(f"Unexpected existing GitHub Release state for {tag}")
+    return release
 
 
 def github_release_exists(tag: str) -> bool:
-    api = required_env("GITHUB_API_URL")
-    repo = required_env("GITHUB_REPOSITORY")
-    token = required_env("GH_TOKEN")
-    url = f"{api}/repos/{repo}/releases/tags/{parse.quote(tag, safe='')}"
-    status, _ = api_json(url, token)
-    return status == 200
+    return github_release(tag) is not None
 
 
 def docker_login() -> None:
