@@ -11,36 +11,46 @@
 - ffmpeg を同梱
 - n8n バージョンと任意の revision で識別する不変タグ、および `latest` タグを Docker Hub で公開
 
-このイメージに Docker デーモンは含まれていません。Docker コマンドを実行するには、ホストの Docker ソケットをマウントするか、別の Docker デーモンへの接続を設定してください。
-
 ## 対応プラットフォーム
 
 - `linux/amd64`
 
 ## クイックスタート
 
-次のコマンドで n8n を起動します。
+次のコマンドで n8n を起動します。データは `n8n_data` ボリュームに保存され、Execute Command ノードは既定で無効です。
 
 ```bash
 docker run --rm -it \
   --name n8n \
   --platform linux/amd64 \
-  -p 5678:5678 \
-  -e NODES_EXCLUDE='[]' \
+  -p 127.0.0.1:5678:5678 \
   -v n8n_data:/root/.n8n \
-  -v /var/run/docker.sock:/var/run/docker.sock \
   mizucopo/n8n-extended:latest
 ```
 
-起動後、<http://localhost:5678> を開いてください。
-
-`NODES_EXCLUDE='[]'` は、n8n 2.0 以降で既定無効となった Execute Command ノードを有効にするための設定です。Docker CLI や ffmpeg は Execute Command ノードから利用できます。
+起動後、Docker を実行しているマシンのブラウザーで <http://localhost:5678> を開いてください。
 
 ## データの永続化
 
-この拡張イメージは `root` ユーザー（`HOME=/root`）で実行します。`N8N_USER_FOLDER` を変更していない場合、n8n の設定・暗号化キー・SQLite データベースは `/root/.n8n` に保存されます。上記コマンドと下記 Compose の例は、このディレクトリを `n8n_data` ボリュームに保存します。ボリュームを削除しなければ、コンテナを再作成してもデータを引き継げます。
+この拡張イメージは `root` ユーザー（`HOME=/root`）で実行します。`N8N_USER_FOLDER` を変更していない場合、n8n の設定・暗号化キー・SQLite データベースは `/root/.n8n` に保存されます。クイックスタートでは、このディレクトリのデータを `n8n_data` ボリュームに保存します。コンテナを再作成するときも、同じボリュームをマウントすればデータを引き継げます。
 
 以前の例の `/home/node/.n8n` へのマウントだけでは、このイメージの既定の保存先を永続化できません。既存環境では、コンテナを削除・再作成する前に実際の保存先とバックアップを確認してください。マウント先の変更だけでは既存データは移動しません。コンテナ内だけに残っているデータや暗号化キーを失わないよう、移行・復元を確認してから切り替えてください。`N8N_USER_FOLDER` などを変更している環境は、その設定に応じた保存先を使用してください。
+
+## 追加設定（必要な場合のみ）
+
+設定を追加する前に [セキュリティ](#セキュリティ) を確認してください。クイックスタートで起動中の場合は `Ctrl+C` で停止し、必要なオプションをイメージ名の前に追加して起動し直します。
+
+### Execute Command ノードを有効にする
+
+ワークフローから ffmpeg などのコマンドを実行する場合は、`-e NODES_EXCLUDE='["n8n-nodes-base.localFileTrigger"]'` を追加します。この設定では既定で無効の Local File Trigger を除外したまま、Execute Command を有効にします。既に `NODES_EXCLUDE` を設定している場合は、既存の除外リストから `n8n-nodes-base.executeCommand` だけを外してください。
+
+コマンドは n8n コンテナ内で実行されます。同梱の ffmpeg を使うだけなら Docker ソケットは不要です。
+
+### Docker デーモンに接続する
+
+n8n コンテナ内の Docker CLI からコンテナやイメージを操作する場合に設定します。このイメージには Docker デーモンが含まれていません。
+
+ホストの `/var/run/docker.sock` を使う場合は、`--mount type=bind,src=/var/run/docker.sock,dst=/var/run/docker.sock` を追加します。別の Docker デーモンを使う場合は、その接続先と認証を設定してください。Execute Command ノードから Docker CLI を使う場合は、ノードの有効化も必要です。
 
 ## Python コードを実行する
 
@@ -66,17 +76,15 @@ services:
     image: mizucopo/n8n-extended:${N8N_EXTENDED_IMAGE_TAG}
     platform: linux/amd64
     ports:
-      - "5678:5678"
+      - "127.0.0.1:5678:5678"
     environment:
       N8N_RUNNERS_ENABLED: "true"
       N8N_RUNNERS_MODE: external
       N8N_RUNNERS_BROKER_LISTEN_ADDRESS: 0.0.0.0
       N8N_RUNNERS_AUTH_TOKEN: ${N8N_RUNNERS_AUTH_TOKEN}
       N8N_NATIVE_PYTHON_RUNNER: "true"
-      NODES_EXCLUDE: "[]"
     volumes:
       - n8n_data:/root/.n8n
-      - /var/run/docker.sock:/var/run/docker.sock
 
   task-runners:
     image: n8nio/runners:${N8N_VERSION}
