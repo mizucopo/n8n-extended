@@ -16,4 +16,4 @@
 
 ## CI compatibility
 
-- ベースイメージの自動更新 PR の必須チェックとして、リリース分類のジョブ ID `check` と Docker 品質チェックのジョブ ID `docker-quality-checks` を維持する。両チェックのワークフローには `repo-template` の共通実装を使う。
+- ベースイメージの自動更新 PR の必須チェックとして、リリース分類のジョブ ID `release-classification` と Docker 品質チェックのジョブ ID `docker-quality-checks` を維持する。両チェックのワークフローには `repo-template` の共通実装を使う。
