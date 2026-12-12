@@ -1,9 +1,8 @@
-_commit: 74571ef
+_commit: 1ac3f16
 _src_path: git@github.com:mizucopo/repo-template.git
 author_email: mizu.copo@gmail.com
 author_name: みず
 docker_build_context_rules: []
-docker_image_name: n8n-extended
 docker_project_build:
     images:
         extended:
@@ -25,42 +24,31 @@ docker_project_build:
             extended: Extended Image
     shellcheck: true
     verify_script: scripts/verify-image-inputs.sh
-docker_project_filter_release_push: false
 docker_project_initial_revision_zero: false
-docker_project_login_username: mizucopo
-docker_project_release_layout: single
 docker_project_release_paths:
 - Dockerfile
 - .github/release.json
 - scripts/verify-image-inputs.sh
-docker_project_revision_path: revision
+docker_project_upstream_version_format: semver
 docker_project_version_scheme: upstream-revision
 docker_registry: mizucopo
 docker_release_classification_job: check
 docker_release_tag_prefix: ''
-docker_skip_classify: false
 project_description: n8nにDocker CLIとffmpegを追加した拡張Dockerイメージ
 project_name: n8n-extended
 project_version: 2.42.4
-repo_template_policy_ruleset_source: false
 use_aws_ecr: false
 use_chrome_extension: false
-use_dependabot_docker: false
 use_dependabot_docker_compose: false
-use_dependabot_github_actions: true
 use_docker: true
 use_dockerhub_legacy_token: false
-use_gh_actions_bandit: false
-use_gh_actions_cargo_audit: false
-use_gh_actions_codeql: false
 use_gh_actions_docker_project_pipeline: true
-use_gh_actions_docker_quality: false
 use_gh_actions_docker_release: false
 use_gh_actions_release: false
 use_mit_license: true
 use_python: false
-use_repo_template_policy: true
 use_rust: false
 use_tauri: false
 use_version_management: true
 repo_template_tauri_branding_assets_created: false
+use_repo_template_policy: true

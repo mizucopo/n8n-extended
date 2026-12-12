@@ -126,7 +126,7 @@ docker build \
 
 ## リリース
 
-公開は repo-template の [Docker Project Release workflow](.github/workflows/docker-project-release.yml) を使います。[CONTRIBUTING.md](CONTRIBUTING.md) の upstream-revision 方針に従い、新しい PR を `main` へ squash merge すると、分類ラベルなしで現在の main 全体が採番・公開の対象になります。上流更新、Dockerfile や設定の変更、文書のみ・テストのみの変更も同じ扱いです。`publication.release_paths` の差分でも公開を抑止しません。待機中の複数 PR が一度の公開にまとまる場合があります。
+公開は repo-template の [Docker Project Release workflow](.github/workflows/docker-project-release.yml) を使います。公開する PR には [CONTRIBUTING.md](CONTRIBUTING.md#リリース分類) に従って分類ラベルを付け、理由を本文に記載してください。`main` へ最後に squash merge した PR に分類ラベルがなければ公開を見送り、その変更は次回の公開に含めます。
 
 新しい上流 n8n に更新するときは、`version` に使用する stable n8n バージョンを書き、`revision` を空にします。以下の `x.y.z` は実際の n8n バージョンに置き換えてください。
 
@@ -139,15 +139,13 @@ printf "x.y.z\n" > version
 
 採番は [.github/release.json](.github/release.json) の `upstream-revision` scheme に従います。ラベルの分類で上流 n8n version を通常の SemVer patch/minor/major として進めません。同じ上流 version の修正では `version` と `revision` を手動で増やさず、Actions が次の `rN` を採番します。新しい上流の初回タグは `x.y.z`（`-r0` なし）、再公開は `x.y.z-r1` 以降です。既存の Git タグ・GitHub Release・Docker Hub タグと衝突すれば、未使用の revision まで進めます。既存 `2.42.4` は再使用しません。
 
-公式イメージと Task Runner は revision なしの上流 version を使い、Docker イメージ・Git タグ・GitHub Release 名は同じ `<version>[-rN]` になります。採番commitとタグを先に確定してから、[イメージ宣言](.github/docker-project-build.json) に従って repo-template 共通処理が build・smoke・公開・Release 本文の生成を行います。N8NとAlpineのバージョン整合だけを[製品用の検査](scripts/verify-image-inputs.sh)で確認します。Docker品質CIはread-onlyで公開secretを使いません。
-
-n8n 固有の処理は `Dockerfile` とこの hook（`quality`・`publish`・`notes`）に集約し、採番・公開管理・復旧・latest 昇格は共通パイプラインが担います。
+公式イメージと Task Runner は revision なしの上流 version を使い、Docker イメージ・Git タグ・GitHub Release 名は同じ `<version>[-rN]` になります。[イメージ宣言](.github/docker-project-build.json) に従って採番候補をビルドし、スモークテストが成功してから正式なタグを発行し、イメージを公開します。N8NとAlpineのバージョン整合だけを[製品用の検査](scripts/verify-image-inputs.sh)で確認します。Docker品質CIはread-onlyで公開secretを使いません。
 
 途中失敗の復旧は**元の workflow run の再実行**を使います。新しい `workflow_dispatch` は過去の公開を復旧しません。同じ採番 commit が所有する公開済み image を検証し、不足工程だけを再開します。公開が未完了・部分失敗の間は image 所有記録 ref を保持し、既存 image を無条件に再公開しません。
 
 公開と必要な Latest 昇格の成功後は、検証済みの証拠を Release 本文に保存・確認し、所有記録 ref を削除します。削除後の再実行では、証拠と公開計画・採番 SHA・現在の全 image の参照先・digest が一致した場合だけ記録を再生成し、証拠の欠落・不一致や照会失敗では停止します。古い run の再実行で Docker `latest` と GitHub latest Release を巻き戻しません。詳細は [共通公開・復旧手順](docs/release.md) を参照してください。
 
-公開には Docker Hub のアクセストークン `DOCKERHUB_TOKEN` と、標準 `GITHUB_TOKEN` に採番commit・タグの直接pushを許す既存設定が必要です。上流更新の自動PRにも分類ラベルや分類理由は不要です。新しいマージ済み PR がなければ新しい番号は作らず、採番済みの同一runは元のcommit/tagを再利用します。
+公開には Docker Hub のアクセストークン `DOCKERHUB_TOKEN` と、標準 `GITHUB_TOKEN` に採番commit・タグの直接pushを許す既存設定が必要です。自動作成された上流更新 PR も同じ公開条件に従います。新しいマージ済み PR がなければ新しい番号は作らず、採番済みの同一runは元のcommit/tagを再利用します。
 
 ローカルの品質確認は次のコマンドです（Docker Buildx、ShellCheck、Python 3.14、jqが必要）。
 
