@@ -1,6 +1,6 @@
 # Project Docker image pipeline
 
-Select use_docker, use_version_management and use_gh_actions_docker_project_pipeline. Set docker_registry, project_name and DOCKERHUB_TOKEN. This Docker Hub pipeline is exclusive with other publication workflows and the standard Docker quality workflow. Setup, numbering and recovery follow [release.md](release.md).
+Select use_docker and release_type=docker-project. Set docker_registry, project_name and DOCKERHUB_TOKEN. This Docker Hub pipeline is exclusive with other publication workflows and the standard Docker quality workflow. Setup, numbering and recovery follow [release.md](release.md).
 
 ## Declaration
 
@@ -16,7 +16,7 @@ upstream version and any revision suffix. The pipeline also promotes a stable
 publication to `latest`. The optional `docker_release_tag_prefix=v` applies to
 the Git tag only.
 
-For a Docker Hub migration only, `use_dockerhub_legacy_token=true` accepts the old repository credential name when the canonical one is unset. Keep this off by default and revert after separately provisioning the canonical secret. PR quality hooks receive neither credential.
+The PR classification job is `release-classification`. Use this name in required checks and external automation. PR quality hooks do not receive Docker Hub credentials.
 
 ## Declarative build with automatic numbering
 
@@ -26,7 +26,6 @@ numbered checkout and frozen plan, without changing numbering, main push,
 manual dispatch, immutable tags, recovery, or the stable Latest promotion.
 
 ```yaml
-docker_release_classification_job: check # Optional: preserve a legacy check name.
 docker_project_release_paths: [Dockerfile, scripts/verify-image-inputs.sh]
 docker_project_build:
   shellcheck: true

@@ -9,7 +9,7 @@ permissions:
   pull-requests: read
 
 jobs:
-  check:
+  release-classification:
     if: github.event.pull_request.state == 'open'
     runs-on: ubuntu-latest
     steps:
