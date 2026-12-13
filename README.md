@@ -126,7 +126,7 @@ docker build \
 
 ## リリース
 
-公開は repo-template の [Docker Project Release workflow](.github/workflows/docker-project-release.yml) を使います。公開する PR には [CONTRIBUTING.md](CONTRIBUTING.md#リリース分類) に従って分類ラベルを付け、理由を本文に記載してください。`main` へ最後に squash merge した PR に分類ラベルがなければ公開を見送り、その変更は次回の公開に含めます。
+公開は repo-template の [Docker Project Release workflow](.github/workflows/docker-release.yml) を使います。公開する PR には [CONTRIBUTING.md](CONTRIBUTING.md#リリース分類) に従って分類ラベルを付け、理由を本文に記載してください。`main` へ最後に squash merge した PR に分類ラベルがなければ公開を見送り、その変更は次回の公開に含めます。
 
 新しい上流 n8n に更新するときは、`version` に使用する stable n8n バージョンを書き、`revision` を空にします。以下の `x.y.z` は実際の n8n バージョンに置き換えてください。
 
