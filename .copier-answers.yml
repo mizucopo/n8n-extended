@@ -1,37 +1,9 @@
-_commit: 6136b31
+_commit: 9b5df1c
 _src_path: git@github.com:mizucopo/repo-template.git
 author_email: mizu.copo@gmail.com
 author_name: みず
-docker_build_context_rules: []
-docker_project_build:
-    images:
-        extended:
-            args:
-                N8N_VERSION:
-                    version: true
-            check: true
-            dockerfile: Dockerfile
-            platform: linux/amd64
-            smoke:
-            -   - sh
-                - -eu
-                - -c
-                - docker --version && ffmpeg -version && n8n --version
-    notes:
-        heading: Docker Image
-        introduction: この GitHub Release に対応する Extended Image です。
-        labels:
-            extended: Extended Image
-    shellcheck: true
-    verify_script: scripts/verify-image-inputs.sh
-docker_project_release_paths:
-- Dockerfile
-- .github/release.json
-- scripts/verify-image-inputs.sh
-docker_project_upstream_version_format: semver
-docker_project_version_scheme: upstream-revision
 docker_registry: mizucopo
-docker_release_tag_prefix: ''
+docker_version_scheme: upstream-revision
 project_description: n8nにDocker CLIとffmpegを追加した拡張Dockerイメージ
 project_name: n8n-extended
 project_version: 2.42.4
