@@ -1,4 +1,4 @@
-_commit: 5faa7fa
+_commit: c89b136
 _src_path: git@github.com:mizucopo/repo-template.git
 author_email: mizu.copo@gmail.com
 author_name: みず
@@ -7,7 +7,7 @@ docker_version_scheme: upstream-revision
 project_description: n8nにDocker CLIとffmpegを追加した拡張Dockerイメージ
 project_name: n8n-extended
 project_version: 2.42.4
-release_type: docker-project
+release_type: docker
 use_aws_ecr: false
 use_chrome_extension: false
 use_docker: true
