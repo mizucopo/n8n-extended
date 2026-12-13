@@ -14,6 +14,9 @@
 ## 対応プラットフォーム
 
 - `linux/amd64`
+- `linux/arm64`
+
+両方に対応したタグでは、Docker がホストに合うイメージを選びます。以前に公開された固定タグには AMD64 版しかないものがあります。
 
 ## クイックスタート
 
@@ -22,7 +25,6 @@
 ```bash
 docker run --rm -it \
   --name n8n \
-  --platform linux/amd64 \
   -p 127.0.0.1:5678:5678 \
   -v n8n_data:/root/.n8n \
   mizucopo/n8n-extended:latest
@@ -74,7 +76,6 @@ N8N_RUNNERS_AUTH_TOKEN=replace-with-a-random-secret
 services:
   n8n:
     image: mizucopo/n8n-extended:${N8N_EXTENDED_IMAGE_TAG}
-    platform: linux/amd64
     ports:
       - "127.0.0.1:5678:5678"
     environment:
@@ -114,19 +115,18 @@ Docker ソケットをマウントしたコンテナは、ホスト上の Docker
 
 ## ローカルでビルドする
 
-`version` ファイルに記載された n8n バージョンを使用してビルドします。
+Docker Buildx と ShellCheck を用意し、リポジトリのルートで実行します。ホストのアーキテクチャに合わせてビルドし、ネットワークを遮断したコンテナで Docker CLI、ffmpeg、n8n の動作を確認します。
 
 ```bash
-docker build \
-  --build-arg N8N_VERSION="$(cat version)" \
-  --platform linux/amd64 \
-  -t n8n-extended:local \
-  .
+bash tests/docker_release_checks.sh
+docker build --check .
+docker build -t n8n-extended:local .
+bash tests/docker_smoke.sh n8n-extended:local
 ```
 
 ## リリース
 
-公開は repo-template の [Docker Project Release workflow](.github/workflows/docker-release.yml) を使います。公開する PR には [CONTRIBUTING.md](CONTRIBUTING.md#リリース分類) に従って分類ラベルを付け、理由を本文に記載してください。`main` へ最後に squash merge した PR に分類ラベルがなければ公開を見送り、その変更は次回の公開に含めます。
+公開は repo-template の [Docker Release](.github/workflows/docker-release.yml) を使います。公開する PR には [CONTRIBUTING.md](CONTRIBUTING.md#リリース分類) に従って分類ラベルを付け、理由を本文に記載してください。`main` へ最後に squash merge した PR に分類ラベルがなければ公開を見送り、その変更は次回の公開に含めます。
 
 新しい上流 n8n に更新するときは、`version` に使用する stable n8n バージョンを書き、`revision` を空にします。以下の `x.y.z` は実際の n8n バージョンに置き換えてください。
 
@@ -139,19 +139,13 @@ printf "x.y.z\n" > version
 
 採番は [.github/release.json](.github/release.json) の `upstream-revision` scheme に従います。ラベルの分類で上流 n8n version を通常の SemVer patch/minor/major として進めません。同じ上流 version の修正では `version` と `revision` を手動で増やさず、Actions が次の `rN` を採番します。新しい上流の初回タグは `x.y.z`（`-r0` なし）、再公開は `x.y.z-r1` 以降です。既存の Git タグ・GitHub Release・Docker Hub タグと衝突すれば、未使用の revision まで進めます。既存 `2.42.4` は再使用しません。
 
-公式イメージと Task Runner は revision なしの上流 version を使い、Docker イメージ・Git タグ・GitHub Release 名は同じ `<version>[-rN]` になります。[イメージ宣言](.github/docker-project-build.json) に従って採番候補をビルドし、スモークテストが成功してから正式なタグを発行し、イメージを公開します。N8NとAlpineのバージョン整合だけを[製品用の検査](scripts/verify-image-inputs.sh)で確認します。Docker品質CIはread-onlyで公開secretを使いません。
+公式イメージと Task Runner は revision なしの上流 version を使い、Docker イメージ・Git タグ・GitHub Release 名は同じ `<version>[-rN]` になります。PR と公開で [n8n と Alpine のバージョン整合](scripts/verify-image-inputs.sh) を確認し、[スモークテスト](tests/docker_smoke.sh) を実行します。PR の検査では公開用の認証情報を使いません。
 
 途中失敗の復旧は**元の workflow run の再実行**を使います。新しい `workflow_dispatch` は過去の公開を復旧しません。同じ採番 commit が所有する公開済み image を検証し、不足工程だけを再開します。公開が未完了・部分失敗の間は image 所有記録 ref を保持し、既存 image を無条件に再公開しません。
 
 公開と必要な Latest 昇格の成功後は、検証済みの証拠を Release 本文に保存・確認し、所有記録 ref を削除します。削除後の再実行では、証拠と公開計画・採番 SHA・現在の全 image の参照先・digest が一致した場合だけ記録を再生成し、証拠の欠落・不一致や照会失敗では停止します。古い run の再実行で Docker `latest` と GitHub latest Release を巻き戻しません。詳細は [共通公開・復旧手順](docs/release.md) を参照してください。
 
 公開には Docker Hub のアクセストークン `DOCKERHUB_TOKEN` と、標準 `GITHUB_TOKEN` に採番commit・タグの直接pushを許す既存設定が必要です。自動作成された上流更新 PR も同じ公開条件に従います。新しいマージ済み PR がなければ新しい番号は作らず、採番済みの同一runは元のcommit/tagを再利用します。
-
-ローカルの品質確認は次のコマンドです（Docker Buildx、ShellCheck、Python 3.14、jqが必要）。
-
-```bash
-IMAGE_REPOSITORY=mizucopo/n8n-extended python3 .github/scripts/docker-image-pipeline.py quality
-```
 
 ## ライセンス
 

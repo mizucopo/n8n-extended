@@ -7,7 +7,12 @@ ARG DOCKER_VERSION=29.10.2
 FROM alpine:${ALPINE_IMAGE_VERSION} AS tools
 ARG DOCKER_VERSION
 RUN apk add --no-cache curl apk-tools-static && \
-    curl -fsSL https://download.docker.com/linux/static/stable/x86_64/docker-${DOCKER_VERSION}.tgz -o docker.tgz && \
+    case "$(apk --print-arch)" in \
+      x86_64) url="https://download.docker.com/linux/static/stable/x86_64/docker-${DOCKER_VERSION}.tgz" ;; \
+      aarch64) url="https://download.docker.com/linux/static/stable/aarch64/docker-${DOCKER_VERSION}.tgz" ;; \
+      *) echo "Unsupported Docker CLI architecture." >&2; exit 1 ;; \
+    esac && \
+    curl -fsSL "$url" -o docker.tgz && \
     tar xzf docker.tgz && \
     rm docker.tgz
 
