@@ -23,4 +23,4 @@
 - `version` と Dockerfile の `ARG N8N_VERSION` を同じ上流版にそろえる。Alpine と Docker CLI のバージョンも Dockerfile 先頭の `ARG` で管理する。
 - `bash tests/docker_release_checks.sh` でバージョンの整合と ShellCheck を確認する。PR と公開では共通ワークフローが同じ検査を実行する。
 - `linux/amd64` と `linux/arm64` を追加のビルド引数なしでビルドする。Docker CLI は tools ステージの Alpine が返すアーキテクチャに合わせる。
-- ビルド後に `bash tests/docker_smoke.sh IMAGE` で Docker CLI、ffmpeg、n8n をオフラインで確認する。手順は [README](../README.md#ローカルでビルドする) を参照する。
+- ビルド後に `bash tests/docker_smoke.sh IMAGE` で Docker CLI、ffmpeg、n8n をオフラインで確認する。手順は [イメージのビルド・保守](../docs/image-maintenance.md) を参照する。
